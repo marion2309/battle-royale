@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#6a4b33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Battle: playable raids with an offline autopilot</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;800&display=swap">
+<style>
+:root{--ink:#fff4d6;--mut:#e0c995;--ln:#2b1b0f;--gold:#ffd24a;--ok:#8ff05a;--err:#ff7a66;--wd:#4b3524;--wd2:#6a4b33;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--ln:#1a0f07}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:linear-gradient(#7fd0ff 0,#bfe9ff 130px,#6fc24a 130px,#3f8f35 100%) fixed;color:var(--ink);font:400 14.5px/1.45 Nunito,system-ui,sans-serif;min-height:100vh}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 20px;background:repeating-linear-gradient(90deg,#6a4b33 0 140px,#5a3f2b 140px 144px);border-bottom:5px solid #e8a317;box-shadow:0 6px 0 var(--ln)}
+h1,h2{font-family:'Lilita One',Impact,sans-serif;font-weight:400;margin:0}
+h1{font-size:34px;color:var(--gold);text-shadow:0 3px 0 #b36a00,0 6px 0 var(--ln);transform:rotate(-1.2deg)}h1 span{color:#fff}
+h2{font-size:18px;color:var(--gold);text-shadow:0 2px 0 var(--ln)}
+.sub{font-size:12.5px;color:var(--mut);max-width:430px}
+.pill{display:inline-block;padding:3px 12px;border-radius:99px;background:var(--ln);border:2px solid #8a6a48;font-weight:800;font-size:12.5px}
+.pill.on{border-color:var(--ok);color:var(--ok)}.pill.off{border-color:var(--err);color:var(--err)}.pill.au{border-color:var(--gold);color:var(--gold)}
+main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;padding:16px 20px;max-width:1500px;margin:auto}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.card{position:relative;background:linear-gradient(#58402c,var(--wd));border:3px solid var(--ln);border-radius:16px;padding:14px;box-shadow:inset 0 0 0 3px #7a5a3d,0 5px 0 var(--ln);margin-bottom:16px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.sp{flex:1}
+button{font:800 13px Nunito,sans-serif;background:linear-gradient(#9a7a56,var(--wd2));color:#fff;text-shadow:0 2px 0 #0008;border:2px solid var(--ln);border-bottom-width:5px;border-radius:10px;padding:6px 11px;cursor:pointer}
+button:active:not(:disabled){transform:translateY(3px);border-bottom-width:2px}button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:3px solid #9be0ff;outline-offset:2px}
+.g{background:linear-gradient(#b2f566,#5fb32a);border-color:#2f6a12}.r{background:linear-gradient(#ff9a84,#d23c2a);border-color:#7a1d12}.sel{outline:3px solid var(--gold)}
+#cv{position:relative;overflow:auto;height:470px;border:3px solid var(--ln);border-radius:12px;background-color:#3a8a33;background-image:linear-gradient(#0003 1px,transparent 1px),linear-gradient(90deg,#0003 1px,transparent 1px);background-size:32px 32px}
+#ed{position:absolute;left:0;top:0;z-index:1;pointer-events:none}#nodes{position:relative;width:1130px;height:450px}
+.ed{fill:none;stroke:var(--gold);stroke-width:3;opacity:.9}.ed.act{stroke:var(--ok);stroke-dasharray:8 6;animation:d .6s linear infinite}.hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
+@keyframes d{to{stroke-dashoffset:-14}}
+.nd{position:absolute;z-index:2;width:158px;background:linear-gradient(#6a4b33,var(--wd));border:3px solid var(--ln);border-radius:10px;box-shadow:inset 0 0 0 2px #8a6a48,0 4px 0 var(--ln);font-size:12.5px}
+.nd.run{border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold),0 0 0 5px #ffd24a66,0 4px 0 var(--ln)}.nd.done{border-color:#2f6a12;box-shadow:inset 0 0 0 2px var(--ok),0 4px 0 #1f4a0c}
+.nh{display:flex;justify-content:space-between;gap:4px;padding:6px 8px;background:#00000033;cursor:grab;border-radius:7px 7px 0 0;touch-action:none}.nh b{font-size:12.5px}
+.x{padding:0 6px;border-bottom-width:3px;font-size:12px}.nb{padding:6px 8px;color:var(--mut)}
+.nb input[type=number]{width:74px;background:var(--ln);color:var(--ink);border:1.5px solid #8a6a48;border-radius:6px;font:inherit;padding:1px 4px}
+.ol{position:relative;text-align:right;padding:2px 12px 2px 0;height:21px;font-weight:800;font-size:11.5px}
+.pt{position:absolute;width:15px;height:15px;border-radius:50%;background:var(--gold);border:2px solid var(--ln);cursor:crosshair;touch-action:none}.ol .pt{right:-9px;top:2px}.pt.in{left:-9px;top:11px;background:#9be0ff}
+#gm{width:100%;max-width:720px;height:auto;display:block;margin:0 auto;border:4px solid var(--ln);border-radius:10px;touch-action:none;cursor:crosshair}
+.res{display:flex;flex-wrap:wrap;gap:12px;font-weight:800;margin-bottom:6px}
+ul.l{list-style:none;margin:6px 0 0;padding:0;height:210px;overflow:auto;font-size:12.5px}.l li{padding:2px 0;border-bottom:1px solid var(--ln)}.l b{color:var(--mut);font-weight:600;margin-right:6px}
+.k-ok{color:var(--ok)}.k-warn{color:var(--gold)}.k-err{color:var(--err)}
+#an ul{margin:4px 0;padding-left:18px}#an p{margin:4px 0}.tk{margin-top:8px;padding:8px;border-radius:8px;background:var(--ln);border-left:5px solid var(--gold)}
+#cv.locked .nh{cursor:not-allowed}#cv.locked .pt{cursor:not-allowed;opacity:.55}
+ul.q{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px}.q li{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--ln)}.q .s{margin-left:auto}.q .em{color:var(--mut)}
+footer{max-width:1500px;margin:0 auto 24px;padding:0 20px;font-size:12.5px;color:#fff;text-shadow:0 2px 0 #0009}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<header><div><h1>⚔️ Bat<span>tle</span></h1><div class="sub">Play a raid yourself. The engine studies how you attack, and if you drop out mid-battle it finishes the attack your way, then runs your workflow.</div></div>
+<div><span class="pill" id="pm"></span> <span class="pill" id="pn"></span></div></header>
+<main>
+<section>
+ <div class="card"><h2>Workflow (drag nodes, wire ports, click a wire to cut it)</h2>
+  <div class="bar" id="pal"></div>
+  <div class="bar"><button class="g" id="run">Run workflow</button><button id="stop">Stop</button><button id="lck">🔓 Fixate</button><button id="enq">Fixate &amp; add to queue</button><span class="sp"></span><button id="rst" class="r">Reset everything</button></div>
+  <div id="cv"><svg id="ed"></svg><div id="nodes"></div></div></div>
+ <div class="card"><h2>Routine queue</h2><div class="sub">Each queued routine is a frozen (fixated) copy of the canvas. Routines run one after another, and the queue survives restarts.</div><ul class="q" id="qu"></ul></div>
+ <div class="card"><h2>Activity log</h2><ul class="l" id="log"></ul></div>
+</section>
+<section>
+ <div class="card"><h2>Battlefield</h2><div class="res" id="rs"></div>
+  <canvas id="gm" width="720" height="720" aria-label="Battlefield: click the red border to deploy troops"></canvas>
+  <div class="bar" id="tp"></div>
+  <div class="bar"><button id="find">Find match</button><button class="g" id="atk">Attack</button><button id="trn">Retrain army</button><button id="sav">Save last attack as pattern</button></div>
+  <div class="bar"><button class="r" id="abr">I can’t continue (abrupt)</button><button id="off">Go offline</button><button id="on">Back online</button></div>
+  <div class="bar"><button id="net">Drop network</button><button id="pop">Throw “Reload” popup</button><button id="spd">Speed 1×</button><button id="rs2">Restart engine</button></div>
+  <div class="sub" id="hint"></div></div>
+ <div class="card"><h2>What the engine learned about you</h2><div id="an"></div></div>
+</section></main>
+<footer>Everything is simulated; no real game is touched. The game state, run journal, queue and network status are saved on this device, so closing the app or restarting the engine mid-attack resumes exactly where it stopped.</footer>
+<script>
+const $=s=>document.querySelector(s),KEY='battle.v1',W=24,T=30,IDLE=10;
+const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),fmt=n=>n>=1e6?(n/1e6).toFixed(2)+'M':Math.round(n/1e3)+'k';
+let spd=1,sel='b',idleAt=Date.now(),drag=null,shots=[],fx=[],mx=-9,my=-9;
+/* sleeps are resolved by the worker-driven tick, so the engine keeps running when the window is minimised */
+const waits=[],sleep=ms=>new Promise(r=>waits.push({at:performance.now()+ms/spd,r}));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const SP={z:{n:'Lightning',i:'⚡'},r:{n:'Rage',i:'🔥'}},SPC={z:2,r:1};
+const UPG=[['Cannon',150e3,'gold'],['Gold Mine',120e3,'elixir'],['Archer Tower',200e3,'gold'],['Elixir Collector',120e3,'gold'],['Army Camp',250e3,'elixir'],['Barracks',180e3,'elixir'],['Wizard Tower',300e3,'gold']];
+const U={b:{n:'Barbarian',c:'#f2c14e',hp:45,dmg:12,rg:.7,sp:2.6,cap:24},a:{n:'Archer',c:'#ff7ac8',hp:25,dmg:10,rg:5,sp:3,cap:16},g:{n:'Giant',c:'#c9733a',hp:320,dmg:20,rg:.9,sp:1.7,cap:3}};
+const CAP={b:24,a:16,g:3};
+const B={th:{l:'TH',c:'#e0b24a',hp:900,s:3},cn:{l:'C',c:'#6b6f7a',hp:350,s:2,df:1,rg:7,dmg:20,cd:.8},ar:{l:'A',c:'#7a4fd1',hp:300,s:2,df:1,rg:9,dmg:12,cd:.6},gm:{l:'G',c:'#d9a521',hp:250,s:2},el:{l:'E',c:'#d64fc3',hp:250,s:2},hu:{l:'',c:'#8a6a48',hp:200,s:2}};
+const TY={trg:{l:'Manual Trigger',s:'Starts the routine'},ver:{l:'Verify Army & Spells',s:'Troops and spells must be full'},bld:{l:'Keep Builders Busy',s:'Starts upgrades on idle builders'},sea:{l:'Search for Match',s:'Scouts a new base'},cnd:{l:'Condition',o:['y','n'],lab:{y:'Yes',n:'No'}},nxt:{l:'Click Next',s:'Skips this base'},pat:{l:'Execute Saved Deployment',s:'Autopilot attacks'},ret:{l:'Return Home & Retrain',o:['o'],lab:{o:'next'}},wal:{l:'Dump Loot into Walls'},lop:{l:'Loop N Raids',o:['a','d'],lab:{a:'Next raid',d:'Done'}},end:{l:'End',o:[],s:'Routine finished'}};
+function defWf(){const N=(id,t,x,y,d={})=>({id,t,x,y,d});return{c:10,n:[N('n1','trg',20,30),N('n2','ver',200,30),N('n3','sea',380,30),N('n4','cnd',560,30,{min:800000,dead:true}),N('n5','nxt',560,250),N('n6','pat',740,30),N('n7','ret',920,30,{gem:true}),N('n8','wal',920,250,{keep:600000}),N('n9','lop',740,250,{n:10}),N('n10','end',380,250)],
+ e:[['n1','o','n2'],['n2','o','n3'],['n3','o','n4'],['n4','y','n6'],['n4','n','n5'],['n5','o','n4'],['n6','o','n7'],['n7','o','n8'],['n8','o','n9'],['n9','a','n2'],['n9','d','n10']].map(([f,p,t])=>({f,p,t}))}}
+const idleRun=()=>({on:false,cur:null,raid:1,ledger:{},qid:null});
+const fresh=()=>({gold:420000,elixir:380000,gems:500,trophies:1800,walls:0,army:{...CAP},spells:{...SPC},builders:[null,null],upg:0,base:null,battle:null,offline:false,net:true,popup:null,popAt:0,lock:false,queue:[],qc:0,qon:false,prof:{n:0,side:{W:0,E:0,N:0,S:0},open:{b:0,a:0,g:0},gap:0,spread:0,dest:[]},pattern:null,wf:defWf(),run:idleRun(),st:{},log:[],took:null});
+let S;try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=fresh()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const L=(k,m)=>{S.log.push({k,m,t:new Date().toLocaleTimeString('en-GB')});if(S.log.length>90)S.log.shift();save();paintLog()};
+
+/* ---------- GAME SIMULATION ---------- */
+function mkBase(){const dead=Math.random()<.45,sh=a=>a.sort(()=>Math.random()-.5),wl=[],add=(x,y)=>wl.push({x,y,hp:70,mx:70});
+ for(let i=4;i<=20;i++){add(i,4);add(i,20);add(4,i);add(20,i)}for(let i=8;i<=16;i++){add(i,8);add(i,16);add(8,i);add(16,i)}
+ for(const i of[5,6,7,17,18,19]){add(12,i);add(i,12)}
+ const df=dead?['cn','ar','cn','ar']:['cn','ar','cn','ar'],extra=dead?[]:['cn'];
+ const ctr=sh([[9.5,9.5],[14.5,9.5],[9.5,14.5],[14.5,14.5]]),out=sh([[6,6],[10,6],[14,6],[18,6],[6,18],[10,18],[14,18],[18,18],[6,10],[6,14],[18,10],[18,14]]);
+ const ks=[...extra,...Array(3).fill('gm'),...Array(3).fill('el')];while(ks.length<out.length)ks.push('hu');
+ const list=[['th',12,12],...df.map((k,i)=>[k,...ctr[i]]),...ks.map((k,i)=>[k,...out[i]])];
+ const f=dead?1.15:1;return{dead,wl,gold:rnd(2e5,8e5)*f|0,elixir:rnd(2e5,8e5)*f|0,bd:list.map(([k,x,y],i)=>({id:i,k,x,y,hp:B[k].hp,mx:B[k].hp}))}}
+function drawWalls(x,w){for(const q of w){if(q.hp<=0)continue;const px=q.x*T-T*.45,py=q.y*T-T*.45;box(x,px,py+3,T*.9,T*.9,6,'#2c2c33');box(x,px,py,T*.9,T*.82,6,'#7a7a86','#1a1a1f');box(x,px+3,py+3,T*.9-6,T*.35,4,'#a4a4b0')}}
+function startBattle(ctl){const b=S.base;S.battle={t:0,over:false,ctl,army:{...S.army},sp:{...S.spells},rage:-1,tr:[],bd:JSON.parse(JSON.stringify(b.bd)),wl:JSON.parse(JSON.stringify(b.wl||[])),ev:[],base:{gold:b.gold,elixir:b.elixir,dead:b.dead},ap:null,took:null};
+ S.army={b:0,a:0,g:0};S.spells={z:0,r:0};if(ctl==='auto')S.battle.ap=initAp(S.battle);L('info',ctl==='auto'?'Autopilot starts the attack':'Battle started. Deploy from the red border');save()}
+const inZone=(x,y)=>x<3||x>21||y<3||y>21;
+function dep(b,k,x,y){if(b.over||b.army[k]<=0||!inZone(x,y))return false;b.army[k]--;b.tr.push({k,x,y,hp:U[k].hp,tg:-1,ph:Math.random()*6});fx.push({x,y,l:.4,m:.4,k:'dust',r:1});if(b.ctl==='player')b.ev.push({t:+b.t.toFixed(2),k,x:+x.toFixed(1),y:+y.toFixed(1)});return true}
+function pick(b,t){const al=b.bd.filter(x=>x.hp>0),df=al.filter(x=>B[x.k].df),c=t.k==='g'&&df.length?df:al;let best=null,bd=1e9;for(const x of c){const d=Math.hypot(x.x-t.x,x.y-t.y);if(d<bd){bd=d;best=x}}return best}
+function boom(d,b){fx.push({x:d.x,y:d.y,l:.9,m:.9,k:'dust',r:B[d.k].s});if(d.k==='gm'||d.k==='el')fx.push({x:d.x,y:d.y,l:1.2,m:1.2,k:'txt',t:'+'+fmt((d.k==='gm'?b.base.gold:b.base.elixir)/3),c:d.k==='gm'?'#ffd24a':'#ff6fe0'})}
+function step(b,dt){b.t+=dt;const rg=b.rage>b.t?1.4:1;
+ for(const t of b.tr){const u={...U[t.k],dmg:U[t.k].dmg*rg};let tg=b.bd.find(x=>x.id===t.tg&&x.hp>0);if(!tg){tg=pick(b,t);t.tg=tg?tg.id:-1}if(!tg)continue;
+  const dx=tg.x-t.x,dy=tg.y-t.y,d=Math.hypot(dx,dy),rr=u.rg+B[tg.k].s/2;
+  t.fl=dx<0;if(d>rr){const nx=t.x+dx/d*.6,ny=t.y+dy/d*.6,w=(b.wl||[]).find(q=>q.hp>0&&Math.abs(q.x-nx)<.55&&Math.abs(q.y-ny)<.55);if(w){t.mv=0;t.at=1;w.hp-=u.dmg*dt;if(w.hp<=0)fx.push({x:w.x,y:w.y,l:.4,m:.4,k:'dust',r:.5});continue}const m=Math.min(u.sp*dt,d-rr);t.x+=dx/d*m;t.y+=dy/d*m;t.mv=1;t.at=0}else{t.mv=0;t.at=1;tg.hp-=u.dmg*dt;t.cd=(t.cd||0)-dt;if(u.rg>2&&t.cd<=0){t.cd=.55;shots.push({a:[t.x,t.y-.5],b:[tg.x,tg.y],k:'arr',l:.22,m:.22})}if(tg.hp<=0&&!tg.dead){tg.dead=1;boom(tg,b)}}}
+ for(const d of b.bd){const f=B[d.k];if(d.hp<=0||!f.df)continue;d.cd=(d.cd||0)-dt;if(d.cd>0)continue;let tt=null,bd=f.rg;for(const t of b.tr){const dd=Math.hypot(t.x-d.x,t.y-d.y);if(t.hp>0&&dd<bd){bd=dd;tt=t}}if(tt){tt.hp-=f.dmg;d.cd=f.cd;d.ang=Math.atan2(tt.y-d.y,tt.x-d.x);shots.push({a:[d.x,d.y],b:[tt.x,tt.y],k:d.k==='cn'?'ball':'arr',l:.18,m:.18})}}
+ for(const t of b.tr)if(t.hp<=0)fx.push({x:t.x,y:t.y,l:.5,m:.5,k:'dust',r:.6});b.tr=b.tr.filter(t=>t.hp>0);
+ const left=b.army.b+b.army.a+b.army.g;if(!b.bd.some(x=>x.hp>0)||b.t>=90||(!b.tr.length&&!left))finish(b)}
+const pctOf=b=>Math.round(b.bd.filter(x=>x.hp<=0).length/b.bd.length*100);
+function finish(b){b.over=true;const pct=pctOf(b),th=b.bd.some(x=>x.k==='th'&&x.hp<=0);b.pct=pct;b.stars=(pct>=50)+th+(pct===100);
+ const g=b.base.gold*pct/100|0,e=b.base.elixir*pct/100|0;S.gold+=g;S.elixir+=e;S.trophies+=b.stars?b.stars*10:-8;b.gain={g,e};S.army={...b.army};if(b.sp)S.spells={...b.sp};
+ L('ok',`Battle over: ${pct}% destroyed, ${b.stars} star(s), +${fmt(g)} gold, +${fmt(e)} elixir`);
+ if(b.ctl==='player'&&!b.took){learn(b);if(b.stars)savePat(b)}save()}
+
+/* ---------- LEARNING FROM THE PLAYER ---------- */
+const sideOf=(x,y)=>{const d=[x,W-x,y,W-y];return'WENS'[d.indexOf(Math.min(...d))]};
+function learn(b){const ev=b.ev;if(ev.length<3)return;const P=S.prof;P.n++;for(const e of ev)P.side[sideOf(e.x,e.y)]++;for(const e of ev.slice(0,3))P.open[e.k]++;
+ const gaps=[];for(let i=1;i<ev.length;i++)if(ev[i].t-ev[i-1].t>.3)gaps.push(ev[i].t-ev[i-1].t);const g=gaps.length?gaps.reduce((a,c)=>a+c,0)/gaps.length:1.2;
+ const cx=ev.reduce((a,e)=>a+e.x,0)/ev.length,cy=ev.reduce((a,e)=>a+e.y,0)/ev.length,sp=ev.reduce((a,e)=>a+Math.max(Math.abs(e.x-cx),Math.abs(e.y-cy)),0)/ev.length;
+ P.gap=P.n>1?(P.gap*.6+g*.4):g;P.spread=P.n>1?(P.spread*.6+sp*.4):sp;P.dest.push(b.pct);L('info',`Learned from this attack: ${ev.length} drops, wave gap ${g.toFixed(1)}s`)}
+function savePat(b){S.pattern={ev:b.ev.slice(),pct:b.pct,stars:b.stars};L('ok',`Saved deployment pattern (${b.ev.length} drops, ${b.pct}%)`)}
+
+/* ---------- AUTOPILOT ---------- */
+const initAp=b=>S.pattern?{m:'replay',i:0}:{m:'adaptive',last:b.t-9,gap:S.prof.gap||1.2,re:-99};
+function analyse(b){const al=b.bd.filter(x=>x.hp>0);if(!al.length)return;const th=al.find(x=>x.k==='th'),v=x=>({th:9,gm:5,el:5,cn:3,ar:3,hu:1}[x.k]),df=al.filter(x=>B[x.k].df).length;
+ const t=th||al.slice().sort((a,c)=>v(c)-v(a))[0],m=sideOf(t.x,t.y);b.ap.pt={W:[1.5,t.y],E:[22.5,t.y],N:[t.x,1.5],S:[t.x,22.5]}[m];
+ L('info',`Analysis at ${b.t.toFixed(0)}s: ${pctOf(b)}% destroyed, ${df} defenses left, Town Hall ${th?'standing':'down'}. Next wave from the ${{W:'west',E:'east',N:'north',S:'south'}[m]} edge`)}
+function castSpells(b){const s=b.sp;if(!s)return;
+ if(s.z>0&&b.t>=1.5){const d=b.bd.filter(x=>x.hp>0&&B[x.k].df).sort((p,q)=>q.hp-p.hp)[0];
+  if(d){const n=s.z;while(s.z>0){s.z--;d.hp-=180}fx.push({x:d.x,y:d.y,l:1,m:1,k:'txt',t:'⚡⚡',c:'#9be0ff'});if(d.hp<=0&&!d.dead){d.dead=1;boom(d,b)}L('info',`Autopilot cast ${n}× Lightning on the strongest ${d.k==='cn'?'Cannon':'Archer Tower'}`)}}
+ if(s.r>0&&b.tr.length>=6){s.r--;b.rage=b.t+8;L('info','Autopilot cast Rage on the main troop group')}}
+function autoTick(b){const A=b.ap;if(!A)return;castSpells(b);
+ if(A.m==='replay'){const ev=S.pattern.ev;while(A.i<ev.length&&ev[A.i].t<=b.t){const e=ev[A.i++];dep(b,e.k,e.x,e.y)}return}
+ if(b.t-A.last<A.gap)return;A.last=b.t;if(b.t-A.re>5){A.re=b.t;analyse(b)}if(!A.pt)return;
+ const ord=['g','b','a'].sort((x,y)=>S.prof.open[y]-S.prof.open[x]),dfs=b.bd.some(x=>x.hp>0&&B[x.k].df);
+ const k=ord.find(q=>b.army[q]>0&&(q!=='g'||dfs))||ord.find(q=>b.army[q]>0);if(!k)return;
+ const j=S.prof.spread||2,[px,py]=A.pt,jit=()=>(Math.random()-.5)*2*j;
+ for(let i=0;i<(k==='g'?1:3);i++)dep(b,k,clamp(px+(px<3||px>21?0:jit()),.5,23.5),clamp(py+(py<3||py>21?0:jit()),.5,23.5))}
+function takeover(why){S.offline=true;const b=S.battle;
+ if(b&&!b.over&&b.ctl==='player'){b.ctl='auto';b.ap={m:'adaptive',last:b.t-9,gap:S.prof.gap||1.2,re:-99};
+  const left=b.army.b+b.army.a+b.army.g;b.took={t:+b.t.toFixed(1),why,pct:pctOf(b),alive:b.tr.length,left};S.took=b.took;
+  L('warn',`You dropped out (${why}) at ${b.t.toFixed(0)}s. Autopilot took over: ${b.took.pct}% destroyed, ${b.tr.length} troops alive, ${left} still undeployed`);
+  if(!S.run.on){const r=S.wf.n.find(n=>n.t==='ret');if(pausedItem())resumeRun();else if(r){const it=enqueue(S.wf,'Autopilot takeover',true);S.qon=true;startItem(it,r.id)}}}
+ else if(!S.run.on){startRun()}
+ save();paintAll()}
+
+/* ---------- WORKFLOW ENGINE (graph walker, journaled in S.run) ---------- */
+let eg=0;const nodeOf=id=>S.wf.n.find(n=>n.id===id);
+const locked=()=>S.lock||S.run.on,itemOf=id=>S.queue.find(q=>q.id===id),pausedItem=()=>{const it=itemOf(S.run.qid);return!S.run.on&&it&&it.state==='paused'?it:null};
+async function waitBattle(){while(S.battle&&!S.battle.over)await sleep(200)}
+/* ---- live screen inspection: the engine never clicks until it knows which screen the game is on ---- */
+const SCR={'connection-lost':'“Connection Lost” screen','reload-popup':'“Reload” popup','in-battle':'battle in progress','battle-result':'battle result screen','scouting':'scouting screen','home':'home village'};
+function screen(){if(!S.net)return'connection-lost';if(S.popup)return'reload-popup';const b=S.battle;if(b&&!b.over)return'in-battle';if(b&&b.over)return'battle-result';if(S.base)return'scouting';return'home'}
+const autoOwns=()=>S.run.on||S.offline||(S.battle&&!S.battle.over&&S.battle.ctl==='auto');
+function tapPopup(){if(S.popup&&S.net&&autoOwns()&&Date.now()-S.popAt>900/spd){S.popup=null;L('ok','Screen check: “Reload” popup detected. Engine tapped Reload');paintHud()}}
+async function ready(id){let s=screen(),said=0;while(s==='connection-lost'||s==='reload-popup'){if(id!==eg)return;if(!said++)L('warn',`Screen check: ${SCR[s]}. Holding, no clicks sent`);await sleep(300);s=screen()}return s}
+/* ---- queue of fixated routines ---- */
+function enqueue(wf,name,front){S.qc++;const lp=wf.n.find(n=>n.t==='lop');const it={id:'q'+S.qc,name:name||`Routine ${S.qc}`,wf:clone(wf),state:'queued',raids:lp?lp.d.n:1};front?S.queue.unshift(it):S.queue.push(it);L('info',`Fixated “${it.name}” and added it to the queue`);save();return it}
+function startItem(it,from){const t=from||(it.wf.n.find(n=>n.t==='trg')||{}).id;if(!t){it.state='failed';L('err',`“${it.name}” has no Manual Trigger node`);save();return false}
+ it.state='running';S.wf=clone(it.wf);renderNodes();S.run={on:true,cur:t,raid:1,ledger:{},qid:it.id};S.st={};L('info',`Started “${it.name}”`);save();runWf();return true}
+function pump(){if(S.run.on||!S.qon)return;const it=S.queue.find(q=>q.state==='queued');if(it)startItem(it);else{S.qon=false;save();paintAll()}}
+function resumeRun(){const it=pausedItem();if(!it)return;it.state='running';S.run.on=true;S.qon=true;L('info',`Resuming “${it.name}” at raid ${S.run.raid} from the journal`);runWf()}
+function startRun(){if(pausedItem())return resumeRun();if(!S.queue.some(q=>q.state==='queued')){if(!S.wf.n.some(n=>n.t==='trg'))return L('err','Add a Manual Trigger node first');enqueue(S.wf)}S.qon=true;pump()}
+async function runWf(){const id=++eg,R=S.run;paintAll();
+ try{while(R.on&&id===eg){const n=nodeOf(R.cur);if(!n){R.on=false;const it=itemOf(R.qid);if(it)it.state='done';L('ok',`Workflow finished${it?`: “${it.name}”`:''}`);break}
+  await ready(id);if(id!==eg)return;
+  S.st[n.id]='run';paintSt();const p=await exec(n,R,id);if(id!==eg)return;S.st[n.id]='done';
+  const e=p&&S.wf.e.find(e=>e.f===n.id&&e.p===p);R.cur=e?e.t:null;save();paintSt();await sleep(350)}
+ }catch(err){L('err','Engine error: '+(err.message||err));R.on=false;const it=itemOf(R.qid);if(it)it.state='failed'}
+ save();paintAll();if(id===eg&&!S.run.on)setTimeout(pump,400)}
+function builders(){const now=Date.now();S.builders=S.builders.map(j=>{if(j&&j.end<=now){L('ok',`Builder finished: ${j.u}`);return null}return j});return S.builders}
+async function exec(n,R,id){const d=n.d;
+ if(n.t==='trg')return'o';
+ if(n.t==='ver'){await waitBattle();await ready(id);L('info',`Raid ${R.raid}: verifying army & spells`);
+  if(S.army.b+S.army.a+S.army.g<CAP.b+CAP.a+CAP.g){L('warn','Army incomplete, training');await sleep(1200);S.army={...CAP}}
+  if(S.spells.z<SPC.z||S.spells.r<SPC.r){L('warn','Spells missing, brewing Lightning & Rage');await sleep(900);S.spells={...SPC}}await sleep(500);return'o'}
+ if(n.t==='bld'){await waitBattle();await ready(id);const k='bld'+R.raid;if(R.ledger[k]){L('warn','Builders already assigned this raid. Skipping');return'o'}R.ledger[k]=1;
+  const bs=builders();let started=0;for(let i=0;i<bs.length;i++){if(bs[i])continue;const [u,c,res]=UPG[S.upg%UPG.length];if(S[res]-c<0){L('info',`Not enough ${res} for ${u}`);break}S[res]-=c;S.upg++;bs[i]={u:`${u} level ${2+Math.floor(S.upg/UPG.length)}`,end:Date.now()+60000/spd};started++;L('ok',`Builder ${i+1} started ${bs[i].u} (−${fmt(c)} ${res})`)}
+  if(!started)L('info','All builders busy');save();await sleep(400);return'o'}
+ if(n.t==='sea'||n.t==='nxt'){await waitBattle();await ready(id);S.base=mkBase();S.battle=n.t==='sea'?null:S.battle;L('info',`${n.t==='sea'?'Scouted':'Next base:'} ${fmt(S.base.gold+S.base.elixir)} loot, ${S.base.dead?'dead base':'active base'}`);await sleep(600);return'o'}
+ if(n.t==='cnd'){const b=S.base,ok=b&&b.gold+b.elixir>d.min&&(!d.dead||b.dead);L(ok?'ok':'info',`Condition ${ok?'TRUE':'FALSE'} (${b?fmt(b.gold+b.elixir):'no base'}, ${b&&b.dead?'dead':'active'})`);return ok?'y':'n'}
+ if(n.t==='pat'){const k='b'+R.raid;await ready(id);if(S.battle&&!S.battle.over){L('info','Attack already in progress, resuming it')}else if(!R.ledger[k]){if(!S.base)throw new Error('No base to attack');R.ledger[k]=1;startBattle('auto')}else L('warn',`Raid ${R.raid} already fought, skipping`);await waitBattle();return'o'}
+ if(n.t==='ret'){await waitBattle();await ready(id);S.base=null;const k='gem'+R.raid;if(d.gem){if(!R.ledger[k]){if(S.gems>=20){R.ledger[k]=1;S.gems-=20;L('ok','Gem boost: −20 gems (once for this raid)')}else L('warn','Not enough gems for a boost. Training normally')}else L('warn','Gem boost already used this raid. Not spent again')}
+  if(!d.gem||!R.ledger[k]){L('info','Retraining army & spells');await sleep(1500)}S.army={...CAP};S.spells={...SPC};return'o'}
+ if(n.t==='wal'){await ready(id);const k='wall'+R.raid;if(!R.ledger[k]){R.ledger[k]=1;const x=S.gold-d.keep;if(x>0){S.gold-=x;S.walls+=x;L('ok',`Dumped ${fmt(x)} gold into walls`)}else L('info','No excess gold')}await sleep(500);return'o'}
+ if(n.t==='lop'){L('ok',`Raid ${R.raid}/${d.n} complete`);if(R.raid<d.n){R.raid++;S.st={};return'a'}return'd'}
+ return null}
+
+/* ---------- MAIN LOOP ---------- */
+/* Simulation runs on a Web Worker clock, not on animation frames, so a minimised or background window keeps raiding. Drawing stays on animation frames. */
+let last=performance.now();
+function simTick(){const now=performance.now(),dt=Math.min(30,(now-last)/1000)*spd;last=now;const b=S.battle;
+ if(b&&!b.over&&S.net&&!S.popup){let r=dt;while(r>0&&!b.over){const h=Math.min(r,.05);if(b.ctl==='auto')autoTick(b);step(b,h);r-=h}}
+ shots=shots.filter(s=>(s.l-=dt)>0);fx=fx.filter(f=>(f.l-=dt)>0);tapPopup();
+ for(let i=0;i<waits.length;)if(waits[i].at<=now)waits.splice(i,1)[0].r();else i++}
+try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'],{type:'text/javascript'})));w.onmessage=simTick}catch(e){setInterval(simTick,50)}
+function frame(now){draw(now);requestAnimationFrame(frame)}
+/* keep the screen (and laptop) awake while a routine is running */
+let wl=null;async function wake(){try{if(S.run.on&&!wl&&navigator.wakeLock&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}else if(!S.run.on&&wl){await wl.release();wl=null}}catch(e){}}
+document.addEventListener('visibilitychange',wake);
+setInterval(()=>{if(S.battle&&!S.battle.over)save();builders();paintHud()},500);
+setInterval(()=>{const b=S.battle;if(b&&!b.over&&b.ctl==='player'&&Date.now()-idleAt>IDLE*1000)takeover(`no input for ${IDLE}s`)},1000);
+
+/* ---------- DRAWING ---------- */
+let bg=null;const CW=W*T;
+const box=(x,a,b,w,h,r,f,s)=>{x.beginPath();x.roundRect?x.roundRect(a,b,w,h,r):x.rect(a,b,w,h);if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.stroke()}};
+const poly=(x,p,f,s)=>{x.beginPath();p.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.stroke()}};
+const C0=(x,a,b,r,f)=>{x.beginPath();x.arc(a,b,r,0,7);x.fillStyle=f;x.fill();x.strokeStyle='#2a1a0a';x.stroke()};
+function mkBg(){const c=document.createElement('canvas');c.width=c.height=CW;const x=c.getContext('2d');let s=11;const R=()=>(s=s*16807%2147483647)/2147483647;
+ const g=x.createLinearGradient(0,0,0,CW);g.addColorStop(0,'#63b548');g.addColorStop(1,'#4a9838');x.fillStyle=g;x.fillRect(0,0,CW,CW);
+ x.lineWidth=1.6;for(let i=0;i<1100;i++){const px=R()*CW,py=R()*CW;x.strokeStyle=R()<.5?'#78c75a':'#3d8730';x.beginPath();x.moveTo(px,py);x.lineTo(px-2.5,py-6);x.moveTo(px,py);x.lineTo(px+2.5,py-6);x.stroke()}
+ x.fillStyle='#d9bd86';x.fillRect(CW/2-T*.5,0,T,CW);x.fillRect(0,CW/2-T*.5,CW,T);
+ x.lineWidth=3;box(x,3*T,3*T,18*T,18*T,34,'#c2a064','#8a6a3a');x.fillStyle='#cfb077';for(let i=0;i<260;i++){x.beginPath();x.arc(3*T+R()*18*T,3*T+R()*18*T,1+R()*2,0,7);x.fill()}
+ x.fillStyle='#d9bd86';x.fillRect(CW/2-T*.5,3*T,T,18*T);x.fillRect(3*T,CW/2-T*.5,18*T,T);
+ const wl=(x1,y1,x2,y2)=>{x.lineCap='butt';x.strokeStyle='#3d4048';x.lineWidth=12;x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke();x.strokeStyle='#a2a8b3';x.lineWidth=8;x.stroke();x.strokeStyle='#6b717c';x.lineWidth=1.5;const Ln=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/Ln,uy=(y2-y1)/Ln;for(let d=6;d<Ln;d+=12){x.beginPath();x.moveTo(x1+ux*d-uy*4,y1+uy*d+ux*4);x.lineTo(x1+ux*d+uy*4,y1+uy*d-ux*4);x.stroke()}};
+ const a=3.4*T,b=20.6*T,m=CW/2,gp=T*.9;wl(a,a,m-gp,a);wl(m+gp,a,b,a);wl(a,b,m-gp,b);wl(m+gp,b,b,b);wl(a,a,a,m-gp);wl(a,m+gp,a,b);wl(b,a,b,m-gp);wl(b,m+gp,b,b);
+ x.lineWidth=2;for(const[px,py]of[[a,a],[b,a],[a,b],[b,b]]){box(x,px-10,py-10,20,20,3,'#8d939e','#3d4048');box(x,px-5,py-5,10,10,2,'#b9bfca')}
+ const tree=(px,py,r)=>{x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(px+3,py+r*.9,r*.9,r*.4,0,0,7);x.fill();x.fillStyle='#5a3a1c';x.fillRect(px-2.5,py,5,r*.8);for(const[dx,dy,rr,cl]of[[-.5,0,.6,'#2f7a2c'],[.5,0,.6,'#2f7a2c'],[0,-.5,.7,'#3f9a3a'],[0,-.1,.55,'#4aa844']]){x.fillStyle=cl;x.beginPath();x.arc(px+dx*r,py+dy*r,rr*r,0,7);x.fill()}};
+ x.lineWidth=2;for(let i=0;i<34;i++){let px,py;do{px=R()*CW;py=R()*CW}while(px>2.7*T&&px<21.3*T&&py>2.7*T&&py<21.3*T||Math.abs(px-CW/2)<T*1.3||Math.abs(py-CW/2)<T*1.3);
+  if(R()<.7)tree(px,py,13+R()*7);else{const r=7+R()*5;poly(x,[[px-r,py+r*.5],[px-r*.6,py-r*.5],[px+r*.3,py-r*.7],[px+r,py+r*.2],[px+r*.5,py+r*.6]],'#8d939e','#4b4f58')}}
+ return c}
+function bld(x,d,now){const s=B[d.k].s*T,k=d.k;x.save();x.translate(d.x*T,d.y*T);x.lineWidth=2;
+ x.fillStyle='rgba(0,0,0,.3)';x.beginPath();x.ellipse(3,s*.3,s*.52,s*.26,0,0,7);x.fill();
+ if(d.hp<=0){for(let i=0;i<9;i++){const a=i*2.4;box(x,Math.cos(a)*s*.3-4,Math.sin(a)*s*.22-3,8+i%3*2,6,2,i%2?'#5b5148':'#3f3830')}x.restore();return}
+ if(k==='th'){box(x,-s*.46,-s*.3,s*.92,s*.74,6,'#8f7e5f','#4b3a24');box(x,-s*.4,-s*.24,s*.8,s*.6,4,'#cdbb96');for(let i=0;i<3;i++)box(x,-s*.3+i*s*.22,-s*.12,s*.14,s*.18,2,'#5a4a34');
+  poly(x,[[-s*.52,-s*.26],[0,-s*.66],[s*.52,-s*.26]],'#e6a823','#7a4a05');poly(x,[[-s*.3,-s*.34],[0,-s*.58],[s*.3,-s*.34]],'#f6cf55');box(x,-s*.09,s*.1,s*.18,s*.3,s*.09,'#5a3a1c','#2a1a0a');
+  x.strokeStyle='#2a1a0a';x.beginPath();x.moveTo(0,-s*.66);x.lineTo(0,-s*.88);x.stroke();poly(x,[[0,-s*.88],[s*.22,-s*.8+Math.sin(now/200)*2],[0,-s*.72]],'#d6382a','#5a1010')}
+ else if(k==='cn'){x.beginPath();x.arc(0,0,s*.44,0,7);x.fillStyle='#6f747f';x.fill();x.strokeStyle='#31343b';x.stroke();x.beginPath();x.arc(0,0,s*.32,0,7);x.fillStyle='#9aa1ad';x.fill();x.stroke();
+  x.save();x.rotate(d.ang||-1.2);box(x,0,-s*.1,s*.52,s*.2,3,'#262a31','#000');box(x,s*.44,-s*.13,s*.1,s*.26,2,'#3a3f48','#000');x.restore();C0(x,0,0,s*.13,'#d9a521')}
+ else if(k==='ar'){box(x,-s*.24,-s*.1,s*.48,s*.56,3,'#8a5a2b','#3d2511');x.strokeStyle='#5a3a1c';x.lineWidth=1.2;for(let i=0;i<3;i++){x.beginPath();x.moveTo(-s*.24,s*.05+i*s*.14);x.lineTo(s*.24,s*.05+i*s*.14);x.stroke()}x.lineWidth=2;
+  box(x,-s*.4,-s*.2,s*.8,s*.14,3,'#a0703a','#3d2511');poly(x,[[-s*.42,-s*.2],[0,-s*.66],[s*.42,-s*.2]],'#9b5de5','#3b1a6e');C0(x,0,-s*.22,s*.09,'#f2c9a0')}
+ else if(k==='gm'){box(x,-s*.44,-s*.26,s*.88,s*.68,8,'#7d6c56','#3d3225');x.beginPath();x.arc(0,s*.2,s*.2,Math.PI,0);x.fillStyle='#241a10';x.fill();
+  for(const[a,b,r]of[[-.28,-.08,.1],[.05,-.18,.12],[.28,-.04,.09],[-.05,0,.08]])C0(x,s*a,s*b,s*r,'#ffd24a');box(x,s*.12,s*.2,s*.26,s*.14,3,'#a0703a','#3d2511');C0(x,s*.18,s*.2,s*.06,'#ffd24a')}
+ else if(k==='el'){box(x,-s*.4,s*.12,s*.8,s*.3,6,'#6b4a7a','#2e1a3a');box(x,-s*.26,-s*.4,s*.52,s*.62,s*.2,'#e9c3f3','#4b2a5a');box(x,-s*.22,-s*.04,s*.44,s*.55,s*.16,'#e04fd0');
+  x.strokeStyle='#fff';x.beginPath();x.moveTo(-s*.14,-s*.3);x.lineTo(-s*.14,-s*.08);x.stroke();poly(x,[[0,-s*.62],[s*.1,-s*.5],[0,-s*.42],[-s*.1,-s*.5]],'#ff6fe0','#7a1a6a')}
+ else{C0(x,0,s*.05,s*.34,'#c59a5b');poly(x,[[-s*.42,-s*.04],[0,-s*.5],[s*.42,-s*.04]],'#e0b24a','#7a5a1a');box(x,-s*.08,s*.12,s*.16,s*.2,3,'#5a3a1c','#2a1a0a')}
+ x.restore();
+ if(d.hp<d.mx){const w=s*.8,px=d.x*T,py=d.y*T;box(x,px-w/2,py-s*.78,w,6,3,'#000a');x.fillStyle=d.hp/d.mx>.4?'#8ff05a':'#ff7a66';x.fillRect(px-w/2+1,py-s*.78+1,(w-2)*d.hp/d.mx,4);
+  if(d.hp/d.mx<.5){const fl=Math.sin(now/90+d.id)*3;poly(x,[[px-5,py],[px,py-14-fl],[px+5,py]],'#ff8a1f');poly(x,[[px-2.5,py],[px,py-8-fl],[px+2.5,py]],'#ffd24a')}}}
+function sprite(x,t,now){const k=t.k,sc=k==='g'?2.3:k==='a'?1.35:1.45,ph=now/110+(t.ph||0),bob=t.mv?Math.abs(Math.sin(ph))*1.8:0,leg=t.mv?Math.sin(ph)*3:0,sw=t.at?Math.sin(now/75):0;
+ x.save();x.translate(t.x*T,t.y*T+4);x.fillStyle='rgba(0,0,0,.3)';x.beginPath();x.ellipse(0,0,8*sc,3.4*sc,0,0,7);x.fill();
+ x.scale(t.fl?-sc:sc,sc);x.translate(0,-bob);x.lineWidth=1.3;x.strokeStyle='#2a1a0a';
+ const R=(a,b,w,h,f)=>{x.fillStyle=f;x.fillRect(a,b,w,h);x.strokeRect(a,b,w,h)};
+ R(-4+leg*.4,-5,3.4,5,'#5a3a1c');R(.6-leg*.4,-5,3.4,5,'#5a3a1c');
+ if(k==='b'){x.save();x.translate(6,-9);x.rotate(t.at?-.9+sw*1.1:-.35);R(-1.2,-12,2.4,12,'#cfd5dc');R(-3,-1,6,2.2,'#8a5a2b');x.restore();
+  R(-5,-13,10,9,'#e08a2e');R(-5,-8,10,2,'#7a4a1a');C0(x,0,-17,4.6,'#f2c9a0');poly(x,[[-1.6,-20.6],[0,-26],[1.8,-20.6]],'#f2d05a','#2a1a0a');R(-3,-15.4,6,1.6,'#f2d05a');R(-2.3,-18.4,1.2,1.4,'#000');R(1,-18.4,1.2,1.4,'#000')}
+ else if(k==='a'){R(-5,-13,10,9,'#3f8a4a');R(-5,-8,10,2,'#2c6a36');
+  x.save();x.translate(7,-10);x.strokeStyle='#7a4a1a';x.lineWidth=1.8;x.beginPath();x.arc(0,0,7,-1.3,1.3);x.stroke();x.strokeStyle='#eee';x.lineWidth=.8;x.beginPath();x.moveTo(1.6,-6.8);x.lineTo(t.at?-2.5:1.6,0);x.lineTo(1.6,6.8);x.stroke();x.restore();
+  x.lineWidth=1.3;x.strokeStyle='#2a1a0a';C0(x,0,-17,4.4,'#f2c9a0');x.beginPath();x.arc(0,-18,5,3.3,6.1);x.fillStyle='#ff6fb5';x.fill();x.stroke();R(-2.3,-17.6,1.2,1.4,'#000');R(1,-17.6,1.2,1.4,'#000')}
+ else{R(-8.5,-14,3.6,9,'#f2c9a0');R(4.9,-14+(t.at?sw*3:0),3.6,9,'#f2c9a0');R(-6,-14,12,10,'#c98a52');R(-6,-8,12,2.4,'#5a3a1c');C0(x,0,-18.5,5.2,'#f2c9a0');
+  poly(x,[[-5.2,-19],[-4,-24.4],[0,-22.5],[4,-24.4],[5.2,-19]],'#f5d36a','#2a1a0a');R(-3.5,-16,7,3,'#f5d36a');R(-2.6,-19.6,1.4,1.5,'#000');R(1.2,-19.6,1.4,1.5,'#000');R(-8.5,-8,3.6,2,'#8d939e');R(4.9,-8,3.6,2,'#8d939e')}
+ x.restore();const m=U[k].hp;if(t.hp<m){const w=14*sc;x.fillStyle='#000a';x.fillRect(t.x*T-w/2,t.y*T-26*sc,w,4);x.fillStyle='#8ff05a';x.fillRect(t.x*T-w/2,t.y*T-26*sc,w*Math.max(0,t.hp)/m,4)}}
+function draw(now){const c=$('#gm'),x=c.getContext('2d');if(!bg)bg=mkBg();x.drawImage(bg,0,0);x.lineJoin='round';
+ const b=S.battle,bs=b?b.bd:S.base?S.base.bd:null;
+ if(b&&!b.over&&b.ctl==='player'){x.fillStyle='rgba(255,40,40,.17)';x.beginPath();x.rect(0,0,CW,CW);x.rect(3*T,3*T,18*T,18*T);x.fill('evenodd');x.setLineDash([8,6]);x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=2;x.strokeRect(3*T,3*T,18*T,18*T);x.setLineDash([])}
+ const wls=b?b.wl:S.base?S.base.wl:null;if(wls)drawWalls(x,wls);const it=[];if(bs)for(const d of bs)it.push([d.y+(d.hp>0?0:-3),()=>bld(x,d,now)]);if(b)for(const t of b.tr)it.push([t.y+.2,()=>sprite(x,t,now)]);it.sort((p,q)=>p[0]-q[0]).forEach(i=>i[1]());
+ for(const s of shots){const p=1-s.l/s.m,px=(s.a[0]+(s.b[0]-s.a[0])*p)*T,py=(s.a[1]+(s.b[1]-s.a[1])*p)*T-8*Math.sin(p*3.14);
+  if(s.k==='ball'){x.fillStyle='#111';x.beginPath();x.arc(px,py,4,0,7);x.fill();x.fillStyle='#ffd24a';x.beginPath();x.arc(s.a[0]*T,s.a[1]*T,6*(1-p),0,7);x.fill()}
+  else{const an=Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0]);x.strokeStyle='#f3e9d0';x.lineWidth=2;x.beginPath();x.moveTo(px-Math.cos(an)*8,py-Math.sin(an)*8);x.lineTo(px,py);x.stroke()}}
+ for(const f of fx){const p=1-f.l/f.m;if(f.k==='dust'){x.fillStyle=`rgba(190,175,150,${.7*(1-p)})`;for(let i=0;i<5;i++){x.beginPath();x.arc(f.x*T+Math.cos(i*1.3)*p*T*f.r*.5,f.y*T+Math.sin(i*1.3)*p*T*f.r*.35-p*10,(5+p*10)*(f.r>1?1.4:.7),0,7);x.fill()}}
+  else{x.globalAlpha=1-p;x.fillStyle=f.c;x.font='bold 17px Nunito,sans-serif';x.textAlign='center';x.strokeStyle='#000';x.lineWidth=3;x.strokeText(f.t,f.x*T,f.y*T-p*34-12);x.fillText(f.t,f.x*T,f.y*T-p*34-12);x.globalAlpha=1}}
+ if(b&&!b.over&&b.ctl==='player'&&mx>-5){const ok=inZone(mx,my);if(ok){x.globalAlpha=.65;sprite(x,{k:sel,x:mx,y:my,hp:U[sel].hp},now);x.globalAlpha=1}x.strokeStyle=ok?'#fff':'#ff7a66';x.lineWidth=2;x.beginPath();x.arc(mx*T,my*T,12,0,7);x.stroke()}
+ if(b){const rem=Math.max(0,90-b.t),pc=pctOf(b),th=b.bd.some(q=>q.k==='th'&&q.hp<=0),st=(pc>=50)+th+(pc===100);
+  box(x,10,10,170,30,15,'#000b','#e8a317');x.fillStyle='#fff';x.font='bold 14px Nunito,sans-serif';x.textAlign='left';x.fillText(b.over?'Battle over':`Ends in ${Math.floor(rem/60)}:${String(Math.floor(rem%60)).padStart(2,'0')}`,24,30);
+  for(let i=0;i<3;i++){x.font='30px sans-serif';x.fillStyle=i<st?'#ffd24a':'#0008';x.strokeStyle='#000';x.lineWidth=2;x.strokeText('★',CW-100+i*30,38);x.fillText('★',CW-100+i*30,38)}
+  x.textAlign='left';x.font='48px "Lilita One",Impact,sans-serif';x.lineWidth=5;x.strokeStyle='#000';x.fillStyle='#fff';x.strokeText(pc+'%',14,CW-34);x.fillText(pc+'%',14,CW-34);
+  x.font='bold 14px Nunito,sans-serif';x.lineWidth=3;const gl=`🪙 +${fmt(b.base.gold*pc/100)}   🧪 +${fmt(b.base.elixir*pc/100)}`;x.strokeText(gl,16,CW-12);x.fillText(gl,16,CW-12);
+  if(b.ctl==='auto'&&!b.over){box(x,CW/2-70,10,140,28,6,'#e8a317','#5a3a05');x.fillStyle='#2b1b0f';x.font='bold 14px Nunito,sans-serif';x.textAlign='center';x.fillText('AUTOPILOT',CW/2,29)}}
+ else if(S.base){box(x,10,10,250,72,10,'#000b','#e8a317');x.fillStyle='#fff';x.font='bold 14px Nunito,sans-serif';x.textAlign='left';x.fillText('Available loot',22,30);x.fillText(`🪙 ${fmt(S.base.gold)}   🧪 ${fmt(S.base.elixir)}`,22,48);x.font='12px Nunito,sans-serif';x.fillStyle='#e0c995';x.fillText(S.base.dead?'Dead base: full collectors, light defenses':'Active base: strong defenses',22,66)}
+ const msg=!S.net?'Connection Lost':S.popup?'Reload':b&&b.over?`${b.pct}%  ${'★'.repeat(b.stars)||'No stars'}`:!bs?'Press “Find match”':'';
+ if(msg){box(x,CW/2-170,CW/2-45,340,90,16,'#000b','#e8a317');x.fillStyle=S.net&&!S.popup?'#ffd24a':'#ff7a66';x.font='40px "Lilita One",Impact,sans-serif';x.textAlign='center';x.fillText(msg,CW/2,CW/2+(S.popup&&S.net?2:14));
+  if(S.popup&&S.net){x.font='bold 14px Nunito,sans-serif';x.fillStyle='#fff';x.fillText('Connection restored. Tap to reload the game',CW/2,CW/2+30)}}}
+
+/* ---------- UI PAINTING ---------- */
+function paintLog(){$('#log').innerHTML=S.log.slice().reverse().map(l=>`<li class="k-${l.k}"><b>${l.t}</b>${l.m}</li>`).join('')}
+function paintHud(){const b=S.battle,P=S.prof;$('#pm').className='pill '+(S.offline?'au':'on');$('#pm').textContent=S.offline?'Offline: autopilot in charge':'Online: you are playing';
+ $('#pn').className='pill '+(S.net?'on':'off');$('#pn').textContent=S.net?'Network up':'Connection lost';$('#net').textContent=S.net?'Drop network':'Restore network';
+ const busy=S.builders.filter(Boolean).length;
+ $('#rs').innerHTML=`<span>🪙 ${fmt(S.gold)}</span><span>🧪 ${fmt(S.elixir)}</span><span>💎 ${S.gems}</span><span>🏆 ${S.trophies}</span><span>🧱 +${fmt(S.walls)}</span><span>👷 ${busy}/${S.builders.length} busy</span>${S.run.on?`<span>Raid ${S.run.raid}/${(S.wf.n.find(n=>n.t==='lop')||{d:{n:1}}).d.n}</span>`:''}`;
+ const a=b&&!b.over?b.army:S.army,sp=b&&!b.over&&b.sp?b.sp:S.spells;$('#tp').innerHTML=Object.keys(U).map(k=>`<button data-k="${k}" class="${sel===k?'sel':''}">${U[k].n} ×${a[k]}</button>`).join('')+Object.keys(SP).map(k=>`<span class="pill">${SP[k].i} ${SP[k].n} ×${sp[k]}</span>`).join(' ');
+ const idle=b&&!b.over&&b.ctl==='player'?Math.max(0,IDLE-(Date.now()-idleAt)/1000):null;
+ $('#hint').textContent=idle!==null?`Idle watchdog: autopilot takes over if you stop for ${idle.toFixed(0)}s.`:'Click the red border to deploy the selected troop.';
+ $('#atk').disabled=!S.base||(b&&!b.over)||S.run.on;$('#run').disabled=S.run.on;$('#stop').disabled=!S.run.on;$('#enq').disabled=S.run.on;
+ const nq=S.queue.filter(q=>q.state==='queued').length;$('#run').textContent=pausedItem()?'Resume':nq?`Run queue (${nq})`:'Run workflow';
+ $('#lck').textContent=locked()?'🔒 Fixated':'🔓 Fixate';$('#lck').disabled=S.run.on;$('#lck').className=locked()?'sel':'';
+ const tot=Object.values(P.side).reduce((q,w)=>q+w,0)||1,ts=Object.entries(P.side).sort((q,w)=>w[1]-q[1])[0],to=Object.entries(P.open).sort((q,w)=>w[1]-q[1])[0],nm={W:'west',E:'east',N:'north',S:'south'};
+ let h=P.n?`<p>Studied <b>${P.n}</b> of your attacks.</p><ul><li>Prefers the <b>${nm[ts[0]]}</b> edge (${Math.round(ts[1]/tot*100)}% of drops)</li><li>Opens with <b>${U[to[0]].n}s</b></li><li>A wave every <b>${P.gap.toFixed(1)}s</b>, spread ±${P.spread.toFixed(1)} tiles</li><li>Average destruction <b>${Math.round(P.dest.reduce((q,w)=>q+w,0)/P.dest.length)}%</b></li></ul>`:'<p>No data yet. Play an attack yourself (Find match, Attack, click the red border). The engine records where, when and in what order you deploy.</p>';
+ h+=S.pattern?`<p>Saved pattern: <b>${S.pattern.ev.length} drops</b>, ${S.pattern.pct}% destruction, ${S.pattern.stars}★.</p>`:'<p>No saved pattern yet. Autopilot will use your style profile.</p>';
+ if(S.took)h+=`<div class="tk"><b>Last takeover</b>: ${S.took.why} at ${S.took.t}s. Autopilot found ${S.took.pct}% destroyed, ${S.took.alive} troops alive, ${S.took.left} undeployed, re-analysed the base, and finished the attack.</div>`;
+ $('#an').innerHTML=h}
+function paintQ(){$('#qu').innerHTML=S.queue.length?S.queue.map(q=>`<li><b>${q.name}</b><span class="em">${q.raids} raid${q.raids>1?'s':''}${q.id===S.run.qid&&(q.state==='running'||q.state==='paused')?`, on raid ${S.run.raid}`:''}</span><span class="pill s ${q.state==='running'?'au':q.state==='done'?'on':q.state==='failed'?'off':''}">${q.state}</span>${q.state==='running'?'':`<button class="x" data-qx="${q.id}" aria-label="Remove from queue">×</button>`}</li>`).join(''):'<li class="em">Empty. “Fixate &amp; add to queue” freezes the canvas into a routine.</li>'}
+let wasLocked=null;
+function paintAll(){paintHud();paintLog();paintQ();const lk=locked();if(lk!==wasLocked){wasLocked=lk;renderNodes()}paintSt();wake()}
+const cfg=n=>{const d=n.d,i=`data-c="${n.id}" ${locked()?'disabled':''}`;
+ if(n.t==='cnd')return`Loot &gt; <input type=number ${i} data-f=min value="${d.min}"><br><label><input type=checkbox ${i} data-f=dead ${d.dead?'checked':''}> dead base only</label>`;
+ if(n.t==='ret')return`<label><input type=checkbox ${i} data-f=gem ${d.gem?'checked':''}> Gem boost (once)</label>`;
+ if(n.t==='wal')return`Keep gold <input type=number ${i} data-f=keep value="${d.keep}">`;
+ if(n.t==='lop')return`Raids <input type=number ${i} data-f=n min=1 value="${d.n}">`;
+ return TY[n.t].s||'Dump extra gold'};
+function renderNodes(){const lk=locked();$('#cv').classList.toggle('locked',lk);document.querySelectorAll('#pal button').forEach(b=>b.disabled=lk);
+ $('#nodes').innerHTML=S.wf.n.map(n=>{const m=TY[n.t],o=m.o||['o'];
+ return`<div class="nd" id="${n.id}" style="left:${n.x}px;top:${n.y}px"><div class="nh" data-h="${n.id}"><b>${m.l}</b>${n.t==='trg'||lk?'':`<button class="x" data-x="${n.id}" aria-label="Delete node">×</button>`}</div>${n.t==='trg'?'':`<i class="pt in" data-n="${n.id}" data-p="i"></i>`}<div class="nb">${cfg(n)}</div>${o.map(p=>`<div class="ol">${(m.lab&&m.lab[p])||'next'}<i class="pt" data-n="${n.id}" data-p="${p}"></i></div>`).join('')}</div>`}).join('');paintSt()}
+function paintSt(){for(const n of S.wf.n){const el=document.getElementById(n.id);if(el)el.className='nd '+(S.st[n.id]||'')}drawEdges()}
+function drawEdges(){const cv=$('#cv'),sv=$('#ed');sv.setAttribute('width',cv.scrollWidth);sv.setAttribute('height',cv.scrollHeight);
+ const c=cv.getBoundingClientRect(),P=el=>{const r=el.getBoundingClientRect();return[r.left-c.left+cv.scrollLeft+r.width/2,r.top-c.top+cv.scrollTop+r.height/2]},cur=(x1,y1,x2,y2)=>{const k=Math.max(50,Math.abs(x2-x1)/2);return`M${x1},${y1}C${x1+k},${y1} ${x2-k},${y2} ${x2},${y2}`};
+ let h=S.wf.e.map((e,i)=>{const a=document.querySelector(`.pt[data-n="${e.f}"][data-p="${e.p}"]`),b=document.querySelector(`.pt.in[data-n="${e.t}"]`);if(!a||!b)return'';const[x1,y1]=P(a),[x2,y2]=P(b),d=cur(x1,y1,x2,y2);
+  return`<path d="${d}" class="ed ${S.st[e.f]==='done'&&S.st[e.t]==='run'?'act':''}"/><path d="${d}" class="hit" data-e="${i}"/>`}).join('');
+ if(drag&&drag.f){const a=document.querySelector(`.pt[data-n="${drag.f}"][data-p="${drag.p}"]`);if(a){const[x1,y1]=P(a);h+=`<path d="${cur(x1,y1,drag.x,drag.y)}" class="ed" stroke-dasharray="4 4"/>`}}sv.innerHTML=h}
+
+/* ---------- EVENTS ---------- */
+const ptr=e=>{const c=$('#cv').getBoundingClientRect();return[e.clientX-c.left+$('#cv').scrollLeft,e.clientY-c.top+$('#cv').scrollTop]};
+let lockMsg=0;
+document.addEventListener('pointerdown',e=>{const t=e.target;
+ if(locked()&&t.closest&&t.closest('#cv')&&(t.classList.contains('hit')||t.classList.contains('pt')||t.closest('.nh'))){if(Date.now()-lockMsg>4000){lockMsg=Date.now();L('warn',S.run.on?'Routine is fixated while it runs. Stop it to edit':'Routine is fixated. Press “🔒 Fixated” to unlock and edit')}return}
+ if(t.classList.contains('hit')){S.wf.e.splice(+t.dataset.e,1);save();drawEdges();return}
+ if(t.classList.contains('pt')&&!t.classList.contains('in')){drag={f:t.dataset.n,p:t.dataset.p,x:0,y:0};[drag.x,drag.y]=ptr(e);e.preventDefault();return}
+ const h=t.closest('.nh');if(h&&!t.closest('button')){const n=nodeOf(h.dataset.h),[x,y]=ptr(e);drag={id:n.id,ox:x-n.x,oy:y-n.y};e.preventDefault()}});
+document.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=ptr(e);
+ if(drag.id){const n=nodeOf(drag.id);n.x=Math.max(0,Math.round(x-drag.ox));n.y=Math.max(0,Math.round(y-drag.oy));const el=document.getElementById(n.id);el.style.left=n.x+'px';el.style.top=n.y+'px'}else{drag.x=x;drag.y=y}drawEdges()});
+document.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
+ if(d.f){const el=document.elementFromPoint(e.clientX,e.clientY),nd=el&&el.closest('.nd');if(nd&&nd.id!==d.f&&nodeOf(nd.id).t!=='trg'){S.wf.e=S.wf.e.filter(q=>!(q.f===d.f&&q.p===d.p));S.wf.e.push({f:d.f,p:d.p,t:nd.id})}}save();drawEdges()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.qx){const q=itemOf(b.dataset.qx);if(!q||q.state==='running')return;S.queue=S.queue.filter(x=>x!==q);if(S.run.qid===q.id&&!S.run.on){S.run=idleRun();S.st={}}L('info',`Removed “${q.name}” from the queue`);paintAll()}
+ else if((b.dataset.x||b.dataset.a)&&locked())return;
+ else if(b.dataset.x){const id=b.dataset.x;S.wf.n=S.wf.n.filter(n=>n.id!==id);S.wf.e=S.wf.e.filter(q=>q.f!==id&&q.t!==id);save();renderNodes()}
+ else if(b.dataset.a){const t=b.dataset.a,c=++S.wf.c,d={cnd:{min:800000,dead:true},ret:{gem:true},wal:{keep:600000},lop:{n:10}}[t]||{};S.wf.n.push({id:'n'+c,t,x:30+(c%6)*40,y:350+(c%3)*12,d});save();renderNodes()}
+ else if(b.dataset.k){sel=b.dataset.k;paintHud()}});
+document.addEventListener('change',e=>{const i=e.target.dataset;if(!i.c)return;if(locked()){renderNodes();return}const n=nodeOf(i.c);n.d[i.f]=e.target.type==='checkbox'?e.target.checked:+e.target.value;save()});
+$('#gm').addEventListener('pointerdown',e=>{idleAt=Date.now();if(!S.net)return L('warn','Connection Lost. Nothing can be clicked');if(S.popup){S.popup=null;L('info','You tapped Reload');paintHud();return}const b=S.battle;if(!b||b.over)return;if(b.ctl!=='player')return L('warn','Autopilot owns this attack');
+ const r=e.target.getBoundingClientRect();if(!dep(b,sel,(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*W))L('warn','Deploy on the red border, with troops left')});
+$('#gm').addEventListener('pointermove',e=>{const r=e.target.getBoundingClientRect();mx=(e.clientX-r.left)/r.width*W;my=(e.clientY-r.top)/r.height*W});$('#gm').addEventListener('pointerleave',()=>{mx=my=-9});
+$('#find').onclick=()=>{if(S.battle&&!S.battle.over)return;S.battle=null;S.base=mkBase();L('info',`Scouted ${fmt(S.base.gold+S.base.elixir)} loot, ${S.base.dead?'dead base':'active base'}`);paintAll()};
+$('#atk').onclick=()=>{if(!S.base)return;idleAt=Date.now();startBattle('player');paintAll()};
+$('#trn').onclick=()=>{if(S.battle&&!S.battle.over)return;S.army={...CAP};S.spells={...SPC};L('ok','Army & spells retrained');paintAll()};
+$('#sav').onclick=()=>{const b=S.battle;if(b&&b.over&&!b.took&&b.ev.length){savePat(b);paintAll()}else L('warn','Finish an attack by yourself first')};
+$('#abr').onclick=()=>takeover('connection lost abruptly');$('#off').onclick=()=>takeover('you went offline');
+$('#on').onclick=()=>{S.offline=false;L('info','You are back online. The engine keeps running the routine until it ends');paintHud()};
+$('#net').onclick=()=>{S.net=!S.net;if(!S.net)L('err','Network dropped. Game shows “Connection Lost”. Engine holds, no clicks sent');else{S.popup='reload';S.popAt=Date.now();L('info','Network back. Game shows a “Reload” popup')}save();paintHud()};
+$('#pop').onclick=()=>{if(!S.net)return;S.popup='reload';S.popAt=Date.now();L('warn','Game threw a “Reload” popup');save();paintHud()};
+$('#spd').onclick=e=>{spd=spd===1?4:spd===4?10:1;e.target.textContent=`Speed ${spd}×`};
+$('#rs2').onclick=()=>{save();location.reload()};
+$('#run').onclick=startRun;$('#stop').onclick=()=>{eg++;S.run.on=false;S.qon=false;const it=itemOf(S.run.qid);if(it)it.state='paused';L('warn','Workflow paused. Journal kept, press Resume to continue');paintAll()};
+$('#lck').onclick=()=>{if(S.run.on)return;S.lock=!S.lock;L('info',S.lock?'Routine fixated: the canvas is read-only':'Routine unlocked for editing');paintAll()};
+$('#enq').onclick=()=>{if(S.run.on)return;if(!S.wf.n.some(n=>n.t==='trg'))return L('err','Add a Manual Trigger node first');enqueue(S.wf);paintAll()};
+$('#rst').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}location.reload()};
+$('#pal').innerHTML='<span class="sub">Add node:</span>'+['ver','sea','cnd','nxt','pat','ret','wal','bld','lop','end'].map(t=>`<button data-a="${t}">${TY[t].l}</button>`).join('');
+
+/* ---------- BOOT (crash recovery) ---------- */
+renderNodes();paintAll();requestAnimationFrame(frame);
+(function boot(){const b=S.battle;
+ L('info',`Engine boot: screen check sees the ${SCR[screen()]}`);
+ if(b&&!b.over){L('warn',`Engine boot: found an unfinished attack (${pctOf(b)}% destroyed, ${b.t.toFixed(0)}s in). Inspecting the screen`);if(b.ctl==='player')takeover('page closed or crashed mid-attack')}
+ if(S.run.on){L('info',`Engine boot: journal says raid ${S.run.raid}, resuming at “${(TY[(nodeOf(S.run.cur)||{t:'end'}).t]||{l:'End'}).l}” node`);runWf()}else if(S.qon)pump()})();
+</script><script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
+</body></html>
